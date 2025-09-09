@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { authApi } from '@/lib/api';
+import { setAccessToken } from '@/lib/api';
 import { toast } from '@/components/ui/use-toast';
 
 export default function Auth({ onAuthenticated }) {
@@ -20,9 +21,11 @@ export default function Auth({ onAuthenticated }) {
     e.preventDefault();
     setLoading(true);
     try {
-      await authApi.login({ email, password });
-      const me = await authApi.me();
-      onAuthenticated(me.data.user);
+      const resp = await authApi.login({ email, password });
+      const { access_token, user } = resp.data || {};
+      if (access_token) setAccessToken(access_token);
+      onAuthenticated(user);
+      // navigation handled by AuthPage after onAuthenticated
       toast({ title: 'Logged in' });
     } catch (e) {
       toast({ title: 'Login failed', description: e.message, variant: 'destructive' });
@@ -35,9 +38,10 @@ export default function Auth({ onAuthenticated }) {
     e.preventDefault();
     setLoading(true);
     try {
-      await authApi.register({ name, email, password });
-      const me = await authApi.me();
-      onAuthenticated(me.data.user);
+      const resp = await authApi.register({ name, email, password });
+      const { access_token, user } = resp.data || {};
+      if (access_token) setAccessToken(access_token);
+      onAuthenticated(user);
       setMessage('Account created. Check email for verification (token shown in dev).');
       toast({ title: 'Account created' });
     } catch (e) {

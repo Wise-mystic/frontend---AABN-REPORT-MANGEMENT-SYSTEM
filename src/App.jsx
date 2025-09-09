@@ -11,6 +11,7 @@ import ActivityList from '@/components/ActivityList';
 import FilterBar from '@/components/FilterBar';
 import MetricsModal from '@/components/MetricsModal';
 import { activitiesApi, authApi, mapActivityFromServer } from '@/lib/api';
+import { clearAccessToken } from '@/lib/api';
 import Auth from '@/components/Auth';
 import ProfileMenu from '@/components/ProfileMenu';
 import Navbar from '@/components/Navbar';
@@ -95,6 +96,7 @@ function App() {
   const handleLogout = async () => {
     try {
       await authApi.logout();
+      clearAccessToken();
       setUser(null);
       setActivities([]);
       toast({ title: 'Logged out' });
@@ -161,9 +163,9 @@ function App() {
   return (
     <>
       <Helmet>
-        <title>Activity Reporting System - Track Your Digital Marketing Activities</title>
+        <title>AABN REPORT HUB</title>
         <meta name="description" content="Comprehensive activity reporting system for tracking social media, physical activities, financial tasks, challenges, and office work with real-time metrics and analytics." />
-        <meta property="og:title" content="Activity Reporting System - Track Your Digital Marketing Activities" />
+        <meta property="og:title" content="AABN REPORT HUB" />
         <meta property="og:description" content="Comprehensive activity reporting system for tracking social media, physical activities, financial tasks, challenges, and office work with real-time metrics and analytics." />
       </Helmet>
       
@@ -173,7 +175,7 @@ function App() {
           {/* Header + Navbar */}
           <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} className="mb-6">
             <div className={`flex items-center ${user ? 'justify-between' : 'justify-center'}`}>
-              <h1 className="text-3xl lg:text-4xl font-bold gradient-text">Activity Reporting System</h1>
+              <h1 className="text-3xl lg:text-4xl font-bold gradient-text">AABN REPORT HUB</h1>
               {user && (<ProfileMenu user={user} onLogout={handleLogout} />)}
             </div>
             {user && (<Navbar user={user} onLogout={handleLogout} />)}

@@ -1,0 +1,6 @@
+{
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "https://backend-aabn-report-mangement-system.onrender.com/api/$1" }
+  ]
+}
+

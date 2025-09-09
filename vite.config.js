@@ -50,7 +50,7 @@ function handleViteOverlay(node) {
 		const error = messageText + (fileText ? ' File:' + fileText : '');
 
 		window.parent.postMessage({
-			type: 'horizons-vite-error',
+			type: 'aabn-vite-error',
 			error,
 		}, '*');
 	}
@@ -69,7 +69,7 @@ window.onerror = (message, source, lineno, colno, errorObj) => {
 	}) : null;
 
 	window.parent.postMessage({
-		type: 'horizons-runtime-error',
+		type: 'aabn-runtime-error',
 		message,
 		error: errorDetails
 	}, '*');
@@ -96,7 +96,7 @@ console.error = function(...args) {
 	}
 
 	window.parent.postMessage({
-		type: 'horizons-console-error',
+		type: 'aabn-console-error',
 		error: errorString
 	}, '*');
 };

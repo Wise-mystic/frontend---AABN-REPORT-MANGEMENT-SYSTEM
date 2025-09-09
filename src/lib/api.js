@@ -1,28 +1,104 @@
 const API_BASE = (
   typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_API_BASE
 )
-  || (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.PROD
-    ? 'https://backend-aabn-report-mangement-system.onrender.com/api'
-    : '/api');
+  || '/api';
+
+let memoryAccessToken = null;
+try {
+  const existing = typeof window !== 'undefined' ? window.sessionStorage.getItem('access_token') : null;
+  if (existing) memoryAccessToken = existing;
+} catch {}
+
+export function setAccessToken(token) {
+  memoryAccessToken = token || null;
+  try {
+    if (typeof window !== 'undefined') {
+      if (token) window.sessionStorage.setItem('access_token', token);
+      else window.sessionStorage.removeItem('access_token');
+    }
+  } catch {}
+}
+
+export function clearAccessToken() {
+  memoryAccessToken = null;
+  try { if (typeof window !== 'undefined') window.sessionStorage.removeItem('access_token'); } catch {}
+}
 
 let workspaceId = null;
 export function setWorkspaceHeader(id) { workspaceId = id; }
 
-export async function request(path, { method = 'GET', body, headers = {} } = {}) {
-  const res = await fetch(`${API_BASE}${path}`, {
+let isRefreshing = false;
+let refreshPromise = null;
+
+function shouldAttemptRefresh(requestPath) {
+  // Avoid loops on auth endpoints
+  return !(
+    requestPath.startsWith('/auth/login') ||
+    requestPath.startsWith('/auth/register') ||
+    requestPath.startsWith('/auth/forgot') ||
+    requestPath.startsWith('/auth/reset') ||
+    requestPath.startsWith('/auth/verify') ||
+    requestPath.startsWith('/auth/refresh')
+  );
+}
+
+async function refreshToken() {
+  if (refreshPromise) return refreshPromise;
+  isRefreshing = true;
+  refreshPromise = fetch(`${API_BASE}/auth/refresh`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+  })
+    .then(async (res) => {
+      const ct = res.headers.get('content-type') || '';
+      const isJson = ct.includes('application/json');
+      const data = isJson ? await res.json() : await res.text();
+      if (!res.ok) {
+        const message = isJson ? data.message || 'Refresh failed' : 'Refresh failed';
+        throw Object.assign(new Error(message), { status: res.status, error: isJson ? data.error : 'refresh_failed' });
+      }
+      return data;
+    })
+    .finally(() => {
+      isRefreshing = false;
+      refreshPromise = null;
+    });
+  return refreshPromise;
+}
+
+export async function request(path, { method = 'GET', body, headers = {}, _retried } = {}) {
+  const doFetch = () => fetch(`${API_BASE}${path}`, {
     method,
     headers: {
       'Content-Type': 'application/json',
       ...(workspaceId ? { 'X-Workspace-Id': workspaceId } : {}),
+      ...(memoryAccessToken ? { Authorization: `Bearer ${memoryAccessToken}` } : {}),
       ...headers,
     },
     credentials: 'include',
     body: body ? JSON.stringify(body) : undefined,
   });
 
-  const contentType = res.headers.get('content-type') || '';
-  const isJson = contentType.includes('application/json');
-  const data = isJson ? await res.json() : await res.text();
+  let res = await doFetch();
+  let contentType = res.headers.get('content-type') || '';
+  let isJson = contentType.includes('application/json');
+  let data = isJson ? await res.json() : await res.text();
+
+  if (res.status === 401 && shouldAttemptRefresh(path) && !_retried) {
+    try {
+      const refreshed = await refreshToken();
+      if (refreshed?.data?.access_token) {
+        memoryAccessToken = refreshed.data.access_token;
+      }
+      res = await doFetch();
+      contentType = res.headers.get('content-type') || '';
+      isJson = contentType.includes('application/json');
+      data = isJson ? await res.json() : await res.text();
+    } catch (e) {
+      // fall through to throw original/refresh error
+    }
+  }
 
   if (!res.ok) {
     const message = isJson ? data.message || 'Request failed' : 'Request failed';
